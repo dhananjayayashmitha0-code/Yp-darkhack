@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Number Lookup — phone number එකකින් page එක හොයන්න</title>
+<meta name="description" content="Phone number එකක් දාලා carrier, region, map location සහ Facebook page එක හොයාගන්න.">
+<meta name="theme-color" content="#0b0d12">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%233b82f6'/%3E%3Cpath d='M32 28c-4 0-7 3-7 7 0 20 20 40 40 40 4 0 7-3 7-7v-9l-13-5-5 6c-6-3-11-8-14-14l6-5-5-13z' fill='white'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>
+:root{
+  --bg:#0b0d12; --card:#12151d; --card2:#171b25; --fg:#e9edf5; --muted:#8b94a7;
+  --border:#232838; --accent:#3b82f6; --accent-fg:#fff; --ok:#22c55e; --bad:#ef4444;
+  --radius:14px;
+}
+@media (prefers-color-scheme: light){
+  :root{ --bg:#f6f7fa; --card:#fff; --card2:#f1f3f8; --fg:#111827; --muted:#6b7280;
+    --border:#e2e5ec; --accent:#2563eb; }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--fg); font-size:15px; line-height:1.55;
+  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  padding:28px 16px 60px;
+}
+.wrap{max-width:720px;margin:0 auto}
+header{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:22px}
+h1{font-size:22px;font-weight:600;margin:0 0 4px;letter-spacing:-.2px}
+.sub{color:var(--muted);font-size:13.5px;margin:0;max-width:52ch}
+.iconbtn{
+  background:var(--card2);border:1px solid var(--border);color:var(--fg);
+  width:40px;height:40px;border-radius:11px;cursor:pointer;display:grid;place-items:center;flex:0 0 auto;
+}
+.iconbtn:hover{border-color:var(--accent)}
+.bar{display:flex;gap:8px;flex-wrap:wrap}
+select,input{
+  font:inherit;font-size:15px;color:var(--fg);background:var(--card);
+  border:1px solid var(--border);border-radius:11px;padding:12px 13px;
+}
+select{max-width:230px}
+input{flex:1;min-width:150px}
+input::placeholder{color:var(--muted)}
+select:focus,input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,130,246,.18)}
+button{font:inherit}
+.btn{
+  background:var(--accent);color:var(--accent-fg);border:none;border-radius:11px;
+  padding:12px 22px;font-weight:600;cursor:pointer;
+}
+.btn:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.6;cursor:default}
+.btn.ghost{background:var(--card2);color:var(--fg);border:1px solid var(--border);font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}
+.chip{
+  font-size:12.5px;padding:6px 11px;border-radius:20px;background:var(--card2);
+  border:1px solid var(--border);color:var(--fg);cursor:pointer;
+}
+.chip:hover{border-color:var(--accent)}
+.card{
+  background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+  padding:18px;margin-top:16px;
+}
+.cardhead{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:12px}
+.big{font-size:20px;font-weight:600;letter-spacing:.3px;word-break:break-all}
+.loc{color:var(--muted);font-size:13.5px;margin-top:3px}
+.tag{font-size:11.5px;padding:3px 10px;border-radius:20px;border:1px solid var(--border);color:var(--muted);white-space:nowrap}
+.tag.ok{color:var(--ok);border-color:var(--ok)}
+.tag.bad{color:var(--bad);border-color:var(--bad)}
+.row{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px dashed var(--border);font-size:14px}
+.row:last-of-type{border-bottom:none}
+.k{color:var(--muted);flex:0 0 auto}
+.v{font-weight:500;text-align:right;word-break:break-word}
+#map{height:230px;border-radius:12px;margin-top:14px;border:1px solid var(--border);background:var(--card2)}
+.sect{font-size:12.5px;color:var(--muted);margin:20px 0 9px;font-weight:500}
+.links{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+@media (max-width:520px){ .links{grid-template-columns:1fr} }
+a.lnk{
+  display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--fg);font-size:14px;
+  background:var(--card2);border:1px solid var(--border);border-radius:11px;padding:12px;
+}
+a.lnk:hover{border-color:var(--accent)}
+a.lnk svg{flex:0 0 auto;opacity:.8}
+.note{font-size:12.5px;color:var(--muted);margin-top:14px;line-height:1.6}
+.fbresults{display:flex;flex-direction:column;gap:9px;margin-top:9px}
+.fbitem{
+  display:block;text-decoration:none;color:var(--fg);background:var(--card2);
+  border:1px solid var(--border);border-radius:11px;padding:12px;
+}
+.fbitem:hover{border-color:var(--accent)}
+.fbitem .t{font-weight:500;font-size:14px}
+.fbitem .u{color:var(--muted);font-size:12px;margin-top:2px;word-break:break-all}
+.fbitem .s{color:var(--muted);font-size:12.5px;margin-top:5px}
+.err{color:var(--bad);font-size:13.5px}
+dialog{
+  border:1px solid var(--border);border-radius:16px;background:var(--card);color:var(--fg);
+  padding:22px;max-width:460px;width:calc(100% - 32px);
+}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h2{font-size:17px;margin:0 0 4px;font-weight:600}
+dialog p{font-size:12.5px;color:var(--muted);margin:0 0 14px;line-height:1.6}
+dialog label{display:block;font-size:12.5px;color:var(--muted);margin:12px 0 5px}
+dialog input{width:100%}
+.dialogactions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+footer{max-width:720px;margin:36px auto 0;font-size:12px;color:var(--muted);text-align:center;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Number lookup</h1>
+      <p class="sub">Number එක ගහලා search කරන්න. Carrier, region, map location සහ Facebook page search links එකම තැනකින්. Mobile number එකකට exact address එකක් එන්නේ නැහැ.</p>
+    </div>
+    <button class="iconbtn" id="settingsBtn" title="Settings" aria-label="Settings">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>
+      </svg>
+    </button>
+  </header>
+
+  <form class="bar" id="form" autocomplete="off">
+    <select id="cc" aria-label="Country code"></select>
+    <input id="num" type="tel" inputmode="tel" placeholder="77 123 4567" aria-label="Phone number">
+    <button class="btn" type="submit" id="go">සොයන්න</button>
+  </form>
+
+  <div class="chips" id="samples"></div>
+  <div id="out"></div>
+
+  <div id="histWrap" style="display:none">
+    <div class="sect">මෑතක සෙව්ව ඒවා</div>
+    <div class="chips" id="hist"></div>
+  </div>
+</div>
+
+<footer>
+  Data: offline prefix database + optional live API. Keys ඔයාගේ browser එකේ විතරයි තියෙන්නේ.<br>
+  Facebook එකේ number එකෙන් page එකක් අදින official API එකක් නැහැ — search links වලින් බලන්න.
+</footer>
+
+<dialog id="settings">
+  <h2>Settings</h2>
+  <p>Keys මේ browser එකේ localStorage එකේ විතරයි save වෙන්නේ. GitHub Pages එකේ key එක hidden කරන්න බැරි නිසා public repo එකක දාන්න එපා.</p>
+  <label for="vkey">Veriphone API key (carrier + validity)</label>
+  <input id="vkey" placeholder="optional">
+  <label for="skey">SerpAPI key (Facebook page results)</label>
+  <input id="skey" placeholder="optional">
+  <div class="dialogactions">
+    <button class="btn ghost" type="button" id="clearKeys">Clear</button>
+    <button class="btn" type="button" id="saveKeys">Save</button>
+  </div>
+</dialog>
+
+<script src="https://unpkg.com/libphonenumber-js@1.11.17/bundle/libphonenumber-js.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+(function () {
+  'use strict';
+  var LP = window.libphonenumber || window.libphonenumberJs || null;
+
+  var SL_MOBILE = { '70': 'Hutch', '71': 'Mobitel', '72': 'Hutch', '74': 'Dialog', '75': 'Airtel', '76': 'Dialog', '77': 'Dialog', '78': 'Hutch' };
+  var SL_AREA = {
+    '11': ['Colombo', 6.9271, 79.8612], '21': ['Jaffna', 9.6615, 80.0255], '23': ['Mannar', 8.9810, 79.9040],
+    '24': ['Vavuniya', 8.7514, 80.4971], '25': ['Anuradhapura', 8.3114, 80.4037], '26': ['Polonnaruwa', 7.9403, 81.0188],
+    '27': ['Chilaw', 7.5758, 79.7953], '31': ['Negombo', 7.2083, 79.8358], '32': ['Avissawella', 6.9539, 80.2064],
+    '33': ['Kalutara', 6.5854, 79.9607], '34': ['Panadura', 6.7133, 79.9026], '35': ['Horana', 6.7156, 80.0626],
+    '36': ['Beruwala', 6.4788, 79.9828], '41': ['Ambalangoda', 6.2354, 80.0537], '45': ['Matara', 5.9485, 80.5353],
+    '47': ['Hambantota', 6.1246, 81.1185], '52': ['Kegalle', 7.2513, 80.3464], '55': ['Badulla', 6.9934, 81.0550],
+    '57': ['Nuwara Eliya', 6.9497, 80.7891], '65': ['Bandarawela', 6.8329, 80.9873], '81': ['Kandy', 7.2906, 80.6337]
+  };
+  var TZ = { LK: 'Asia/Colombo', IN: 'Asia/Kolkata', PK: 'Asia/Karachi', BD: 'Asia/Dhaka', US: 'America/New_York', GB: 'Europe/London', AE: 'Asia/Dubai', SA: 'Asia/Riyadh', QA: 'Asia/Qatar', KW: 'Asia/Kuwait', AU: 'Australia/Sydney', NZ: 'Pacific/Auckland', SG: 'Asia/Singapore', MY: 'Asia/Kuala_Lumpur', JP: 'Asia/Tokyo', CN: 'Asia/Shanghai', KR: 'Asia/Seoul', TH: 'Asia/Bangkok', ID: 'Asia/Jakarta', PH: 'Asia/Manila', VN: 'Asia/Ho_Chi_Minh', DE: 'Europe/Berlin', FR: 'Europe/Paris', IT: 'Europe/Rome', NL: 'Europe/Amsterdam', CA: 'America/Toronto', BR: 'America/Sao_Paulo', MX: 'America/Mexico_City', ZA: 'Africa/Johannesburg', EG: 'Africa/Cairo', TR: 'Europe/Istanbul' };
+  var GEO = { LK: [6.9271, 79.8612], IN: [28.6139, 77.209], US: [38.9072, -77.0369], GB: [51.5074, -0.1278], AE: [24.4539, 54.3773], SA: [24.7136, 46.6753], QA: [25.2854, 51.531], KW: [29.3759, 47.9774], AU: [-33.8688, 151.2093], NZ: [-41.2865, 174.7762], SG: [1.3521, 103.8198], MY: [3.139, 101.6869], JP: [35.6895, 139.6917], CN: [39.9042, 116.4074], KR: [37.5665, 126.978], TH: [13.7563, 100.5018], ID: [-6.2088, 106.8456], PH: [14.5995, 120.9842], VN: [21.0278, 105.8342], DE: [52.52, 13.405], FR: [48.8566, 2.3522], IT: [41.9028, 12.4964], NL: [52.3676, 4.9041], CA: [45.4215, -75.6972], BR: [-15.7939, -47.8828], MX: [19.4326, -99.1332], ZA: [-25.7479, 28.2293], EG: [30.0444, 31.2357], TR: [39.9334, 32.8597], PK: [33.6844, 73.0479], BD: [23.8103, 90.4125] };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var out = $('out'), cc = $('cc'), numEl = $('num');
+  var map = null, marker = null, tile = null;
+
+  function flag(iso) { return iso.replace(/./g, function (c) { return String.fromCodePoint(127397 + c.charCodeAt(0)); }); }
+  function cName(iso) {
+    try { return new Intl.DisplayNames(['si', 'en'], { type: 'region' }).of(iso) || iso; } catch (e) { return iso; }
+  }
+  function cCode(iso) { try { return LP ? LP.getCountryCallingCode(iso) : ''; } catch (e) { return ''; } }
+
+  var codes = [];
+  try { if (LP && LP.getCountries) codes = LP.getCountries(); } catch (e) { }
+  if (!codes.length) codes = ['LK', 'IN', 'US', 'GB', 'AE', 'SA', 'AU', 'MY', 'SG', 'PK', 'BD'];
+  codes = codes.filter(cCode).sort(function (a, b) {
+    if (a === 'LK') return -1; if (b === 'LK') return 1;
+    return cName(a).localeCompare(cName(b));
+  });
+  codes.forEach(function (c) {
+    var o = document.createElement('option');
+    o.value = c; o.textContent = flag(c) + ' ' + cName(c) + ' +' + cCode(c);
+    cc.appendChild(o);
+  });
+  cc.value = 'LK';
+
+  [['LK', '0771234567', 'Dialog mobile'], ['LK', '0112345678', 'Colombo landline'], ['LK', '0712345678', 'Mobitel mobile']].forEach(function (s) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip'; b.textContent = s[1] + ' · ' + s[2];
+    b.onclick = function () { cc.value = s[0]; numEl.value = s[1].replace(/^0/, ''); run(); };
+    $('samples').appendChild(b);
+  });
+
+  numEl.addEventListener('input', function () {
+    var v = numEl.value.trim();
+    if (v.charAt(0) === '+') {
+      var d = v.slice(1).replace(/\D/g, ''), best = null, bestLen = 0;
+      codes.forEach(function (c) { var cl = cCode(c); if (cl && d.indexOf(cl) === 0 && cl.length > bestLen) { best = c; bestLen = cl.length; } });
+      if (best) { cc.value = best; numEl.value = d.slice(bestLen); }
+    }
+  });
+
+  $('form').addEventListener('submit', function (e) { e.preventDefault(); run(); });
+
+  /* settings */
+  var dlg = $('settings');
+  $('settingsBtn').onclick = function () {
+    $('vkey').value = localStorage.getItem('phx_veriphone') || '';
+    $('skey').value = localStorage.getItem('phx_serpapi') || '';
+    dlg.showModal();
+  };
+  $('saveKeys').onclick = function () {
+    localStorage.setItem('phx_veriphone', $('vkey').value.trim());
+    localStorage.setItem('phx_serpapi', $('skey').value.trim());
+    dlg.close();
+    if (out.innerHTML) run();
+  };
+  $('clearKeys').onclick = function () {
+    localStorage.removeItem('phx_veriphone');
+    localStorage.removeItem('phx_serpapi');
+    $('vkey').value = ''; $('skey').value = '';
+  };
+
+  function ico(n) {
+    var p = {
+      fb: '<path d="M13 3h-2.5A3.5 3.5 0 0 0 7 6.5V9H5v3h2v7h3v-7h2.4l.6-3H10V6.7c0-.6.3-.7.8-.7H13z"/>',
+      search: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="M14.5 14.5 19 19"/>',
+      globe: '<circle cx="11" cy="11" r="7"/><path d="M4 11h14M11 4c3 3.5 3 10.5 0 14M11 4c-3 3.5-3 10.5 0 14"/>',
+      user: '<circle cx="11" cy="8" r="3.2"/><path d="M5 18c1.4-3 3.4-4.2 6-4.2s4.6 1.2 6 4.2"/>',
+      chat: '<path d="M4 5h14v10H9l-5 4z"/>',
+      copy: '<rect x="7" y="7" width="11" height="11" rx="2"/><path d="M14 4H6a2 2 0 0 0-2 2v8"/>'
+    }[n] || '';
+    return '<svg width="15" height="15" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
+  }
+
+  function run() {
+    var iso = cc.value, raw = numEl.value.replace(/[^\d+]/g, '');
+    if (!raw) { out.innerHTML = '<div class="card"><div class="err">Number එකක් දාන්න.</div></div>'; return; }
+
+    var nat = raw.replace(/\D/g, '').replace(/^0+/, '');
+    var e164 = '+' + cCode(iso) + nat;
+    var valid = null, type = null, region = iso, formatted = null;
+
+    if (LP) {
+      try {
+        var p = LP.parsePhoneNumberFromString(e164, iso);
+        if (p) {
+          valid = p.isValid(); type = p.getType() || null;
+          region = p.country || iso; e164 = p.number;
+          formatted = p.formatInternational();
+        }
+      } catch (e) { }
+    }
+
+    var local = nat.charAt(0) === '0' ? nat : '0' + nat;
+    var carrier = null, city = null, coords = null, kind = null;
+
+    if (region === 'LK') {
+      if (SL_MOBILE[nat.slice(0, 2)]) { carrier = SL_MOBILE[nat.slice(0, 2)]; kind = 'mobile'; }
+      else if (SL_AREA[local.slice(0, 2)]) { var a = SL_AREA[local.slice(0, 2)]; city = a[0]; coords = [a[1], a[2]]; kind = 'landline'; }
+    }
+    if (!coords && GEO[region]) coords = GEO[region];
+    if (!kind) kind = type || null;
+
+    var tz = TZ[region] || null;
+    var validTxt = valid === true ? 'වලංගු' : (valid === false ? 'සැක සහිත' : 'නිශ්චිත නැහැ');
+    var validCls = valid === true ? 'ok' : (valid === false ? 'bad' : '');
+    var display = formatted || e164;
+    var tld = (region || iso).toLowerCase();
+
+    var qAll = encodeURIComponent(e164), qLocal = encodeURIComponent(local), qNat = encodeURIComponent(nat);
+
+    out.innerHTML =
+      '<div class="card">' +
+        '<div class="cardhead">' +
+          '<div>' +
+            '<div class="big">' + display + '</div>' +
+            '<div class="loc">' + flag(region) + ' ' + cName(region) + (city ? ' · ' + city : '') + '</div>' +
+          '</div>' +
+          '<span class="tag ' + validCls + '">' + validTxt + '</span>' +
+        '</div>' +
+        '<div class="row"><span class="k">E.164</span><span class="v">' + e164 + '</span></div>' +
+        '<div class="row"><span class="k">Type</span><span class="v">' + (kind || 'නිශ්චිත නැහැ') + '</span></div>' +
+        '<div class="row"><span class="k">Carrier (offline db)</span><span class="v">' + (carrier || '—') + '</span></div>' +
+        '<div class="row"><span class="k">Region / city</span><span class="v">' + (city || cName(region)) + '</span></div>' +
+        '<div class="row"><span class="k">Time zone</span><span class="v">' + (tz || '—') + '</span></div>' +
+        '<div class="row"><span class="k">Coordinates</span><span class="v">' + (coords ? coords[0].toFixed(4) + ', ' + coords[1].toFixed(4) : '—') + '</span></div>' +
+        '<div id="map"></div>' +
+
+        '<div class="sect">Facebook page එකක් හොයාගන්න</div>' +
+        '<div class="links">' +
+          '<a class="lnk" target="_blank" rel="noopener" href="https://www.facebook.com/search/pages/?q=' + qNat + '">' + ico('fb') + 'FB pages · ' + nat + '</a>' +
+          '<a class="lnk" target="_blank" rel="noopener" href="https://www.facebook.com/search/pages/?q=' + qLocal + '">' + ico('fb') + 'FB pages · ' + local + '</a>' +
+          '<a class="lnk" target="_blank" rel="noopener" href="https://www.facebook.com/search/top/?q=' + qAll + '">' + ico('search') + 'FB search · ' + e164 + '</a>' +
+          '<a class="lnk" target="_blank" rel="noopener" href="https://www.google.com/search?q=site%3Afacebook.com+%22' + qNat + '%22">' + ico('globe') + 'Google · site:facebook.com</a>' +
+          '<a class="lnk" target="_blank" rel="noopener" href="https://www.truecaller.com/search/' + tld + '/' + nat + '">' + ico('user') + 'Truecaller</a>' +
+          '<a class="lnk" target="_blank" rel="noopener" href="https://wa.me/' + e164.replace('+', '') + '">' + ico('chat') + 'WhatsApp</a>' +
+        '</div>' +
+        '<div class="sect">Facebook results (SerpAPI)</div>' +
+        '<div id="fbOut" class="fbresults"><div class="note">' + (localStorage.getItem('phx_serpapi') ? 'loading…' : 'Settings එකේ SerpAPI key එකක් දැම්මම page results මෙතන ලිස්ට් වෙනවා.') + '</div></div>' +
+
+        '<div class="note">Mobile number එකකින් street address එකක් එන්නේ නැහැ. Carrier සහ country එක විතරයි. Landline එකකට area code එකෙන් නගරය එනවා (දළ වශයෙන්).</div>' +
+      '</div>';
+
+    if (coords) drawMap(coords[0], coords[1], display);
+    if (localStorage.getItem('phx_veriphone')) verifyLive(e164);
+    if (localStorage.getItem('phx_serpapi')) fbSearch(nat, e164);
+
+    var h = JSON.parse(localStorage.getItem('phx_hist') || '[]').filter(function (x) { return x !== e164; });
+    h.unshift(e164);
+    localStorage.setItem('phx_hist', JSON.stringify(h.slice(0, 8)));
+    renderHist();
+  }
+
+  function drawMap(lat, lng, label) {
+    if (!window.L) return;
+    var el = $('map'); if (!el) return;
+    var dark = matchMedia('(prefers-color-scheme: dark)').matches;
+    if (!map) {
+      map = L.map(el, { zoomControl: true, scrollWheelZoom: false }).setView([lat, lng], 11);
+      map.on('click', function () { map.scrollWheelZoom.enable(); });
+    } else { map.setView([lat, lng], 11); }
+    if (tile) map.removeLayer(tile);
+    tile = L.tileLayer('https://{s}.basemaps.cartocdn.com/' + (dark ? 'dark_all' : 'light_all') + '/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(map);
+    if (marker) map.removeLayer(marker);
+    marker = L.circleMarker([lat, lng], { radius: 8, color: '#3b82f6', weight: 2, fillColor: '#3b82f6', fillOpacity: .35 }).addTo(map);
+    marker.bindTooltip(label).openTooltip();
+    setTimeout(function () { map.invalidateSize(); }, 120);
+  }
+
+  function verifyLive(e164) {
+    var box = document.querySelector('#map');
+    fetch('https://api.veriphone.io/v2/verify?phone=' + encodeURIComponent(e164) + '&key=' + encodeURIComponent(localStorage.getItem('phx_veriphone')))
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var row = document.createElement('div');
+        row.className = 'row';
+        row.innerHTML = '<span class="k">Live carrier</span><span class="v">' + (d.carrier || '—') + (d.region ? ' · ' + d.region : '') + '</span>';
+        var anchor = document.querySelector('#map');
+        if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(row, anchor);
+      })
+      .catch(function () { });
+  }
+
+  function fbSearch(nat, e164) {
+    var box = $('fbOut'); if (!box) return;
+    var key = localStorage.getItem('phx_serpapi');
+    var url = 'https://serpapi.com/search.json?engine=google&num=10&q=' +
+      encodeURIComponent('site:facebook.com "' + nat + '"') + '&api_key=' + encodeURIComponent(key);
+    fetch(url)
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var res = (d.organic_results || []).filter(function (r) { return (r.link || '').indexOf('facebook.com') > -1; });
+        if (!res.length) { box.innerHTML = '<div class="note">Results නැහැ. Links වලින් manual බලන්න.</div>'; return; }
+        box.innerHTML = res.slice(0, 6).map(function (r) {
+          var name = (r.title || '').replace(/\s*\|.*$/, '').replace(/\s*-\s*Facebook$/, '');
+          return '<a class="fbitem" target="_blank" rel="noopener" href="' + r.link + '">' +
+            '<div class="t">' + name + '</div><div class="u">' + r.link + '</div>' +
+            (r.snippet ? '<div class="s">' + r.snippet.slice(0, 130) + '…</div>' : '') + '</a>';
+        }).join('');
+      })
+      .catch(function () { box.innerHTML = '<div class="note">SerpAPI call එක fail වුණා. Key එක බලන්න.</div>'; });
+  }
+
+  function renderHist() {
+    var h = JSON.parse(localStorage.getItem('phx_hist') || '[]');
+    var w = $('histWrap'), c = $('hist');
+    if (!h.length) { w.style.display = 'none'; return; }
+    w.style.display = 'block'; c.innerHTML = '';
+    h.forEach(function (n) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.textContent = n;
+      b.onclick = function () { numEl.value = n; run(); };
+      c.appendChild(b);
+    });
+  }
+  renderHist();
+})();
+</script>
+</body>
+</html>
